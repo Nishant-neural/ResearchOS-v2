@@ -1,0 +1,629 @@
+Latent Memory Compression Project — Complete Research Context (Results Only)
+Project Goal
+
+Train a neural compressor that compresses frozen FLAN-T5 encoder hidden states while preserving decoder behavior.
+
+Pipeline:
+
+Input Text
+      ↓
+Frozen FLAN-T5 Encoder
+      ↓
+Encoder Hidden States (256 × 768)
+      ↓
+Trainable Compressor
+      ↓
+Compressed Hidden States (L × 768)
+      ↓
+Frozen FLAN-T5 Decoder
+      ↓
+Student Logits
+
+Teacher:
+
+Encoder
+↓
+Decoder
+↓
+Teacher Logits
+
+Student:
+
+Encoder
+↓
+Compressor
+↓
+Decoder
+↓
+Student Logits
+
+Only the compressor is trainable.
+
+Dataset
+
+Initially:
+
+AG News
+Later discovered many sequences were much shorter than 256 tokens after tokenization.
+Compressor learned over many padded sequences.
+
+Dataset changed to:
+
+load_dataset(
+    "wikimedia/wikipedia",
+    "20231101.en"
+)
+
+Filtering:
+
+len(tokenizer(text)["input_ids"]) >= 256
+
+Training:
+
+max_length = 256
+padding = max_length
+truncation = True
+
+Training set:
+
+50,000 Wikipedia samples
+
+All samples contain 256 real encoder tokens.
+
+Initial Hidden-State Memory Experiments
+
+Architecture:
+
+Question
+↓
+
+Encoder
+
+↓
+
+Question Hidden States
+
++
+
+Retrieved Hidden States
+
++
+
+Answer Framing Hidden States
+
+↓
+
+Concatenation
+
+↓
+
+Frozen Decoder
+
+Observed:
+
+Decoder answered directly from hidden states.
+Sometimes better than text RAG.
+Sometimes retrieved exact facts.
+Sometimes paraphrased.
+
+Conclusion from experiment:
+
+Decoder can consume encoder hidden states directly.
+Hidden-State Superposition
+
+Experiment:
+
+H1 + H2 + H3 + ...
+
+Observed:
+
+Generation collapsed.
+Outputs became gibberish.
+
+Weighted superposition:
+
+H1
++
+0.25H2
++
+0.25H3
+...
+
+Observed:
+
+Outputs remained semantically related.
+
+Example:
+
+Ground truth:
+
+reusable semantic computation artifacts
+
+Generated:
+
+semantic computation engine
+
+persistent state
+
+semantic architecture
+
+Pattern observed:
+
+Semantic neighborhood preserved.
+
+Exact wording degraded.
+Truncation Experiment
+
+Instead of
+
+query
+memory
+answer
+
+full sequence,
+
+all sequences truncated to query length before addition.
+
+Observed:
+
+Astronomy questions still produced astronomy outputs.
+
+Padding replication experiment failed.
+
+Token Dropping Compression
+
+Experiment:
+
+256 encoder tokens
+
+↓
+
+Drop every other token
+
+↓
+
+128 tokens
+
+Observed:
+
+No compression:
+
+Correct sentence.
+
+50% compression:
+
+Meaning preserved.
+Less precise wording.
+
+75% compression:
+
+Semantic degradation.
+
+100% compression:
+
+Generation collapse.
+
+Observation:
+
+50% token removal remained usable.
+Learned Compressor
+
+Initial architecture:
+
+Learnable latent bank
+
+↓
+
+Cross Attention
+
+↓
+
+Compressed latent sequence
+
+Later:
+
+Cross Attention
+
+↓
+
+Self Attention
+
+↓
+
+Feed Forward
+
+↓
+
+Repeated (Perceiver blocks)
+Training Objective
+
+Originally:
+
+MSE between teacher decoder hidden states
+and student decoder hidden states.
+
+Later:
+
+Hybrid objective
+
+KL(student_logits || teacher_logits)
+
++
+
+1000 × MSE(student_decoder_hidden,
+           teacher_decoder_hidden)
+
+Temperature:
+
+2
+MSE-Only Training
+
+Training loss:
+
+Approximately
+
+0.16
+
+↓
+
+0.03
+
+Evaluation:
+
+Decoder Hidden MSE
+
+≈0.02
+
+Cosine similarity
+
+≈0.93
+
+Average norms
+
+Teacher ≈10.4
+
+Student ≈9.8
+
+Teacher-forced agreement:
+
+Top-1
+
+≈59%
+
+Top-5
+
+≈81%
+
+Top-5 overlap
+
+≈35%
+
+Generation:
+
+Teacher generated normally.
+
+Student generation blank.
+
+Teacher forcing still produced sensible outputs.
+
+KL + MSE Training
+
+Initial KL:
+
+≈5000
+
+Training progression approximately:
+
+5000
+
+↓
+
+3600
+
+↓
+
+2700
+
+↓
+
+2200
+
+MSE remained approximately
+
+0.03–0.05
+
+throughout.
+
+Training plateau:
+
+KL ≈2200
+
+MSE ≈0.04
+Hidden-State Statistics
+
+Verified teacher encoder statistics:
+
+Mean
+
+≈0
+
+Standard deviation
+
+≈0.14
+
+Average token norm
+
+≈3.8
+
+Compressed outputs:
+
+Mean
+
+≈0
+
+Standard deviation
+
+≈0.14
+
+Average norm
+
+≈3.7–3.8
+
+Teacher and compressor hidden-state distributions matched closely.
+
+Identity Test
+
+Compressor bypassed.
+
+Instead:
+
+compressed = teacher_hidden.clone()
+
+Fed directly into decoder.
+
+Results:
+
+KL ≈0
+
+MSE =0
+
+Example:
+
+Loss ≈ -5e-6
+
+KL ≈ -5e-6
+
+MSE =0
+
+Verified:
+
+Decoder path correct.
+Teacher/student pipeline correct.
+KL implementation correct.
+Passing encoder outputs directly works correctly.
+Gradient Inspection
+
+After
+
+loss.backward()
+
+Observed gradient norms.
+
+Examples:
+
+Latents
+
+≈60–200
+
+Cross attention
+
+≈100–500
+
+Self attention
+
+≈400–7000
+
+Feedforward
+
+≈2000–18000
+
+No vanishing gradients observed.
+
+Deeper Perceiver Compressor
+
+Architecture:
+
+PerceiverCompressor(
+    hidden_size=768,
+    num_latents=128,
+    num_heads=12,
+    depth=2
+)
+
+Training:
+
+KL:
+
+≈2200
+
+MSE:
+
+≈0.03–0.04
+
+No significant improvement over single cross-attention compressor.
+
+Increased Latent Count
+
+Only change:
+
+num_latents
+
+Everything else unchanged.
+
+128 Latents
+
+Final:
+
+KL ≈2200
+
+MSE ≈0.03–0.04
+192 Latents
+
+Only change:
+
+num_latents=192
+
+Final:
+
+KL ≈2200
+
+MSE ≈0.03–0.04
+
+No measurable improvement.
+
+256 Latents
+
+Only change:
+
+num_latents=256
+
+Training:
+
+Started near
+
+≈8000
+
+Reduced to
+
+≈6000
+
+Eventually converged around
+
+≈5300
+
+Training flattened.
+
+Everything else remained unchanged.
+
+Invariance Observed
+
+Observed experimentally:
+
+Changing
+
+single cross attention
+
+↓
+
+deeper Perceiver
+
+did not materially change final KL.
+
+Changing
+
+128
+
+↓
+
+192 latents
+
+did not materially change final KL.
+
+Changing to
+
+256 latents
+
+produced a higher converged KL (~5300).
+
+Generation Observations
+
+Teacher forcing:
+
+Produces sensible outputs.
+
+Autoregressive generation:
+
+Student frequently blank.
+
+Teacher generates normally.
+
+Previously Measured Vocabulary Metrics
+
+Logit MSE
+
+≈16.8
+
+KL
+
+≈1275
+
+(from earlier MSE-only model)
+
+Teacher entropy
+
+≈2.79
+
+Student entropy
+
+≈2.35
+
+Teacher logits
+
+mean ≈ -18.8
+
+std ≈6.8
+
+Student logits
+
+mean ≈ -20.5
+
+std ≈5.8
+Previously Observed Generation Degradation
+
+Across experiments:
+
+Hidden-state superposition
+
+↓
+
+Semantic outputs remained related.
+
+Exact lexical precision degraded.
+
+Token dropping
+
+↓
+
+Meaning largely survived at 50%.
+
+Compression
+
+↓
+
+Hidden-state similarity remained high.
+
+Vocabulary behavior degraded.
+
+Debugging Completed
+
+Verified:
+
+KL implementation.
+Decoder forward path.
+Teacher/student pipeline.
+Encoder outputs passed correctly.
+Hidden-state manifold statistics.
+Gradient flow.
+No padding contamination in Wikipedia dataset.
+Compressor outputs remained on the encoder hidden-state manifold.
+Current Verified Experimental Results
+Frozen decoder can consume encoder hidden states directly.
+Identity mapping gives KL ≈ 0.
+MSE-only training reaches decoder hidden-state MSE ≈ 0.02.
+Hybrid KL+MSE training reduces KL from ~5000 to ~2200.
+MSE remains approximately 0.03–0.04 after convergence.
+Increasing Perceiver depth (depth=2) does not materially improve final KL.
+Increasing latent count from 128 to 192 does not materially improve final KL.
+Increasing latent count to 256 (with all other settings unchanged) converged around KL ≈ 5300.
+Encoder and compressor hidden-state distributions closely match in mean, standard deviation, and average norm.
+Teacher-forced decoding works; autoregressive generation from the compressed representation remains poor.
