@@ -1135,3 +1135,12 @@ loss=2357.4585 kl=2316.2588 mse=0.0412:  55%
 
 
 at this point compresser std and teacher std and norm are evry near to each other
+
+checked by increaasing lr and lossening clipping and training for 1k steps each on 192 latent CHECKPOINT
+still no floor breakthrough checked code and still could not find why it is happening.
+
+
+#########################################################################################
+THIS WAS DONE ON 256 to 256 latents WORSE RESULTS THAN 256 to 128
+PLATEUED
+loss=5612.7886 kl=5541.1963 mse=0.0716
