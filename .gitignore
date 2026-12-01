@@ -1,3 +1,45 @@
+# ResearchOS-v2 — corrected .gitignore
+# Copy this over the repo root .gitignore.
+# Old file was 3 lines (venv/, *.pyc, __pycache__/) and ignored
+# nothing that actually bloats this repo.
+
+# --- Python ---
 venv/
-*.pyc
+.venv/
 __pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+
+# --- Jupyter ---
+.ipynb_checkpoints/
+*.ipynb_checkpoints
+
+# --- Qdrant local server store (recreated by ingest.py) ---
+qdrant_data/
+
+# --- Model checkpoints ---
+# Default: do not commit checkpoints.
+*.pt
+*.pth
+*.bin
+*.safetensors
+*.pkl
+# EXCEPTION: the one small v1 checkpoint a reader needs to
+# reproduce the headline MSE-only numbers. Keep it tracked.
+!/compressor_256_to_128.pt
+
+# --- Data / outputs ---
+*.sqlite
+*.db
+*.log
+*.env
+.env
+.DS_Store
+
+# --- Keep these tracked (they are the evidence, not outputs) ---
+# research_os/data/pdfs/readme_text.pdf  (demo corpus, 64 KB)
+# docs/raw-logs/                         (result1.txt, compression_results.txt)
+# docs/experiment-log.md
