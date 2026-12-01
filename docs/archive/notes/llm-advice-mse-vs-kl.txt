@@ -1,3 +1,5 @@
+> Outside LLM advice pasted during debugging, not experimental results. Do not cite as evidence.
+
 It feels incredibly contradictory that your hidden state MSE is so close to zero (0.02) while your KL divergence is practically melting (1275.94). However, this is a classic and painful trap when working with transformer latent spaces.
 The short answer is: MSE is completely blind to scale and distribution shape, whereas KL divergence is hypersensitive to them.
 Here is exactly how a tiny 0.02 structural error in hidden states explodes into a massive 1200+ mathematical error at the output layer:
